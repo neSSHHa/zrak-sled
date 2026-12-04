@@ -1,0 +1,7 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: zrak-sled-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP (aplikaciji)
+      - "15672:15672"   # spletni vmesnik http://localhost:15672 (guest / guest)

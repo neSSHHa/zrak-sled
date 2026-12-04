@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <title>zrak-sled · RabbitMQ</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 750px; margin: 30px auto; padding: 0 16px; }
+    select, button { font-size: 15px; padding: 3px 6px; }
+    table { border-collapse: collapse; margin-top: 16px; width: 100%; }
+    td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Kakovost zraka prek RabbitMQ</h1>
+
+  <select id="postaja"></select>
+  <button onclick="preveri()">Preveri</button>
+
+  <table>
+    <thead>
+      <tr><th>Postaja</th><th>Čas</th><th>PM10</th><th>NO2</th><th>Ocena</th></tr>
+    </thead>
+    <tbody id="rezultati"></tbody>
+  </table>
+
+<script>
+  async function naloziPostaje() {
+    const postaje = await fetch("/api/postaje").then(r => r.json());
+    for (const p of postaje) {
+      const option = document.createElement("option");
+      option.textContent = p;
+      document.getElementById("postaja").appendChild(option);
+    }
+  }
+
+  // klik na gumb: strežnik sporočilo samo pošlje v vrsto
+  async function preveri() {
+    const postaja = document.getElementById("postaja").value;
+    const poslan = await fetch("/api/preveri", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ postaja: postaja })
+    }).then(r => r.json());
+
+    const vrstica = document.createElement("tr");
+    vrstica.id = poslan.id;
+    vrstica.innerHTML = `<td>${postaja}</td><td colspan="4">čakam na obdelovalca ...</td>`;
+    document.getElementById("rezultati").prepend(vrstica);
+  }
+
+  // rezultat pride sam, ko ga obdelovalec pošlje v vrsto zrak-rezultati
+  const dogodki = new EventSource("/api/dogodki");
+  dogodki.onmessage = (e) => {
+    const r = JSON.parse(e.data);
+    const vrstica = document.getElementById(r.Id);
+    if (!vrstica) return;
+
+    if (!r.Uspeh) {
+      vrstica.innerHTML = `<td>${r.Postaja}</td><td colspan="4">${r.Napaka}</td>`;
+      return;
+    }
+    const m = r.Meritev;
+    vrstica.innerHTML = `<td>${m.Postaja}</td><td>${m.Cas}</td><td>${m.Pm10}</td><td>${m.No2}</td><td>${m.Ocena}</td>`;
+  };
+
+  naloziPostaje();
+</script>
+</body>
+</html>
